@@ -180,6 +180,12 @@ void error_metric() {
 
 void invalid_workloads() {
     auto workload = work(2, 2);
+    workload.routes.emplace_back();
+    rejects([&] { make_routes(workload, false); }, "rank-pair grid");
+    workload.routes.resize(3);
+    rejects([&] { make_routes(workload, true, 2); }, "rank-pair grid");
+    workload.routes.resize(4);
+
     workload.routes[0].push_back({0, 2, 1.0f});
     rejects([&] { run_cpu(workload, Wire::packed); }, "wrong destination rank");
 
