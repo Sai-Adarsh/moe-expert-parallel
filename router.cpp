@@ -14,15 +14,19 @@ bool has_extent(std::size_t elements, std::size_t rows, std::size_t columns) {
     return elements % columns == 0 && elements / columns == rows;
 }
 
-} // namespace
-
-void validate_workload(const Workload& work) {
+void validate_route_grid(const Workload& work) {
     if (work.ranks == 0 || work.tokens_per_rank == 0) {
         throw std::runtime_error("workload needs at least one rank and one token per rank");
     }
     if (!has_extent(work.routes.size(), work.ranks, work.ranks)) {
         throw std::runtime_error("rank-pair grid shape does not match the rank count");
     }
+}
+
+} // namespace
+
+void validate_workload(const Workload& work) {
+    validate_route_grid(work);
     if (work.activations.size() % width != 0 ||
         !has_extent(work.activations.size() / width, work.ranks, work.tokens_per_rank)) {
         throw std::runtime_error("activation shape does not match the rank and token counts");
@@ -50,6 +54,7 @@ void validate_workload(const Workload& work) {
 }
 
 void make_routes(Workload& work, bool balanced, std::optional<std::size_t> capacity) {
+    validate_route_grid(work);
     const std::size_t expert_count = work.ranks * experts_per_rank;
     const std::size_t tokens = work.ranks * work.tokens_per_rank;
     std::vector<std::size_t> load(expert_count);
