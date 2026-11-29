@@ -76,12 +76,18 @@ void validate_workload(const Workload& work) {
 
 void make_routes(Workload& work, bool balanced, std::optional<std::size_t> capacity) {
     validate_route_grid(work);
+    if (work.tokens_per_rank > std::numeric_limits<std::size_t>::max() / work.ranks) {
+        throw std::runtime_error("token count overflows the rank layout");
+    }
     const std::size_t expert_count = work.ranks * experts_per_rank;
     const std::size_t tokens = work.ranks * work.tokens_per_rank;
+    if (capacity && tokens > std::vector<float>{}.max_size() / expert_count) {
+        throw std::runtime_error("routing score grid is too large");
+    }
     std::vector<std::size_t> load(expert_count);
     std::mt19937 rng(42);
     std::uniform_real_distribution<float> noise(-1.0f, 1.0f);
-    const double fair_share = static_cast<double>(tokens * 2) / expert_count;
+    const double fair_share = 2.0 * static_cast<double>(tokens) / expert_count;
     for (auto& peer : work.routes) peer.clear();
 
     const auto fill_scores = [&](std::span<float> scores) {

@@ -206,6 +206,20 @@ void invalid_workloads() {
     rejects([&] { run_cpu(workload, Wire::packed); }, "rank-pair grid");
 }
 
+void oversized_routing_workloads() {
+    auto workload = work(2, 1);
+    workload.routes[0] = {{0, 0, 1.0f}};
+    constexpr auto max_count = std::numeric_limits<std::size_t>::max();
+
+    workload.tokens_per_rank = max_count / 2 + 1;
+    rejects([&] { make_routes(workload, false); }, "token count overflows");
+    require(workload.routes[0].size() == 1, "overflow discarded the existing routes");
+
+    workload.tokens_per_rank = max_count / 8 + 1;
+    rejects([&] { make_routes(workload, true, 1); }, "routing score grid is too large");
+    require(workload.routes[0].size() == 1, "oversized score grid discarded the existing routes");
+}
+
 void invalid_gates() {
     auto workload = work(2, 2);
     workload.routes[0] = {{0, 0, 0.5f}, {0, 0, 0.5f}};
@@ -250,6 +264,7 @@ int main() try {
     transport(false);
     error_metric();
     invalid_workloads();
+    oversized_routing_workloads();
     invalid_gates();
     cannot_open_socket();
     return 0;
