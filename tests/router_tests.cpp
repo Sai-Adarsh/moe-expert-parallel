@@ -206,6 +206,22 @@ void invalid_workloads() {
     rejects([&] { run_cpu(workload, Wire::packed); }, "rank-pair grid");
 }
 
+void invalid_gates() {
+    auto workload = work(2, 2);
+    workload.routes[0] = {{0, 0, 0.5f}, {0, 0, 0.5f}};
+    rejects([&] { run_cpu(workload, Wire::packed); }, "at most two distinct experts");
+
+    workload.routes[0] = {{0, 0, 0.5f}, {0, 1, 0.25f}};
+    workload.routes[1] = {{0, 2, 0.25f}};
+    rejects([&] { run_cpu(workload, Wire::rowwise); }, "at most two distinct experts");
+
+    workload.routes[0] = {{0, 0, 0.5f}};
+    rejects([&] { run_cpu(workload, Wire::packed); }, "route weights must sum to one");
+
+    workload.routes[0] = {{0, 0, -0.25f}};
+    rejects([&] { run_cpu(workload, Wire::packed); }, "route weight must be in (0, 1]");
+}
+
 void cannot_open_socket() {
     struct Limits {
         rlimit saved{};
@@ -234,6 +250,7 @@ int main() try {
     transport(false);
     error_metric();
     invalid_workloads();
+    invalid_gates();
     cannot_open_socket();
     return 0;
 } catch (const std::exception& error) {
