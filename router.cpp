@@ -36,6 +36,12 @@ void validate_workload(const Workload& work) {
         !has_extent(work.down.size(), work.ranks, weights_per_rank)) {
         throw std::runtime_error("expert weight shape does not match the rank count");
     }
+    struct TokenGate {
+        std::size_t count = 0;
+        std::size_t last_expert = 0;
+        double weight = 0;
+    };
+    std::vector<TokenGate> gates(work.activations.size() / width);
     for (std::size_t pair = 0; pair < work.routes.size(); ++pair) {
         const auto source = pair / work.ranks;
         const auto destination = pair % work.ranks;
@@ -49,6 +55,21 @@ void validate_workload(const Workload& work) {
             if (!std::isfinite(route.weight)) {
                 throw std::runtime_error("nonfinite route weight");
             }
+            if (route.weight <= 0 || route.weight > 1) {
+                throw std::runtime_error("route weight must be in (0, 1]");
+            }
+            auto& gate = gates[route.token];
+            if (gate.count == 2 || (gate.count == 1 && gate.last_expert == route.expert)) {
+                throw std::runtime_error("a token can route to at most two distinct experts");
+            }
+            ++gate.count;
+            gate.last_expert = route.expert;
+            gate.weight += route.weight;
+        }
+    }
+    for (const auto& gate : gates) {
+        if (gate.count != 0 && std::abs(gate.weight - 1.0) > 1e-6) {
+            throw std::runtime_error("route weights must sum to one");
         }
     }
 }
