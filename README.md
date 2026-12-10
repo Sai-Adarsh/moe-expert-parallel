@@ -2,7 +2,7 @@
 
 ## What it is
 
-Compare rowwise and packed communication for a mixture-of-experts router.
+This C++ router for a mixture of experts compares rowwise and packed dispatch over Unix sockets.
 
 ## How to run
 
@@ -14,6 +14,6 @@ cmake --build build
 ./build/moe_router
 ```
 
-## Other things
+## Reference
 
-[Routing, benchmarks, and CUDA setup](docs/reference.md)
+[Routing policies, CPU benchmarks, and CUDA/NCCL setup](docs/reference.md)
