@@ -6,7 +6,7 @@ Each rank owns two experts. By default, a token selects two distinct experts and
 
 ## Bound the work per expert
 
-Build the CPU example with the CMake commands in the local transport section below.
+[Build the CPU example](#measure-a-local-transport-baseline) before running the capacity sweep.
 
 `--expert-capacity N` caps each expert at `N` activation rows for the batch. Routing sweeps the source ranks round-robin and tries to give each token one expert before assigning second experts. A token with one available expert gets weight 1. A token with no route gets a zero feed-forward contribution, and the CLI counts it under `dropped_tokens`. Duplicated experts are excluded. The bounded router stores the batch's gate scores for its second pass.
 
@@ -36,22 +36,22 @@ Both wire modes send the same off-rank FP32 activation rows and expert outputs t
 
 The program rotates the mode order, drops one warmup pair, and verifies exact output agreement for both modes at each trial. One CPU thread per destination runs that rank's experts. The output separates packing, dispatch socket time, expert wall time, longest rank expert time, return socket time and weighted combine. The modeled message and payload-byte totals come from routes. The observed send count records successful send calls, which can differ from peer-pair counts after a short send.
 
-Use `--strict-top-k` to skip the balanced policy. The comparison between policies counts changed expert sets and measures output drift. A lower load ratio comes with different model output; the activation differences are not a language quality score.
+Use `--strict-top-k` to skip the balanced policy. The comparison between policies counts changed expert sets and measures output drift. A lower load ratio can change the model output. The reported drift measures synthetic expert activations. Language quality requires a separate evaluation.
 
 ### Recorded local run
 
-Apple M3 Pro, macOS 27.2.1, Apple Clang 21.0.0, Release build. Four ranks, 1,024 tokens per rank, nine measured pairs per policy. The [raw output](../measurements/m3-pro-socketpair.txt) includes phase timings, rank loads and observed sends.
+The Release build used Apple Clang 21.0.0 on an Apple M3 Pro with macOS 27.2.1. The run measured nine pairs per policy across four ranks and 1,024 tokens per rank. The [raw output](../measurements/m3-pro-socketpair.txt) includes phase timings, rank loads and observed sends.
 
 | Policy | Max expert load / mean | Rowwise median socket round trip | Packed median socket round trip | Packed median longest-rank compute |
 |---|---:|---:|---:|---:|
 | Strict | 2.354 | 12.466 ms | 1.946 ms | 5.095 ms |
 | Balanced | 1.386 | 10.257 ms | 1.302 ms | 3.303 ms |
 
-With this input, balancing changed 1,830 of 4,096 top-two expert sets (44.7%) and produced an activation RMSE of 0.0217. Packing preserved the output exactly within each policy. These timing differences quantify one machine's local socket and scheduling overhead. They are not a prediction for GPU or fabric performance.
+With this input, balancing changed 1,830 of 4,096 top-two expert sets (44.7%) and produced an activation RMSE of 0.0217. Packing preserved the output exactly within each policy. The timings cover socket and scheduling overhead on this host. Assess GPU or fabric performance with a separate measurement.
 
 ## CUDA and NCCL
 
-On Linux with CUDA, NCCL and at least two visible NVIDIA GPUs:
+Run this on Linux with CUDA, NCCL, and at least two visible NVIDIA GPUs.
 
 ```sh
 cmake -S . -B build-gpu -DCMAKE_BUILD_TYPE=Release -DMOE_ENABLE_NCCL=ON
@@ -61,7 +61,7 @@ cmake --build build-gpu
 
 One process assigns one GPU per rank and places each rank's weights on its device. Grouped NCCL sends and receives exchange packed buffers before and after the CUDA feed-forward pass. The optional run compares each policy's CUDA output with the corresponding CPU result and rejects nonfinite values or excessive error. Its phase times include host transfers and synchronization. Set `CMAKE_CUDA_ARCHITECTURES` for the devices being used.
 
-No NCCL measurements are included. To compare a real fabric, record GPU topology, ranks, workload shape, precision, expert load, and both the host-inclusive and device-only transfer intervals. Both paths use synthetic activations and weights.
+The recorded results cover the CPU back end. For a fabric benchmark, record GPU topology, ranks, workload shape, precision, expert load, and both the host-inclusive and device-only transfer intervals. Both paths use synthetic activations and weights.
 
 [NCCL point-to-point communication](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/p2p.html)
 
