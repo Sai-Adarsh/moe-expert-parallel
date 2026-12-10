@@ -2,7 +2,7 @@
 
 ## What it is
 
-Compare rowwise and packed dispatch over Unix sockets with a C++ mixture-of-experts router.
+This C++ router for a mixture of experts compares rowwise and packed dispatch over Unix sockets.
 
 ## How to run
 
